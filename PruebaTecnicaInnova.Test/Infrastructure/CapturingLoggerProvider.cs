@@ -6,6 +6,7 @@ namespace PruebaTecnicaInnova.Test.Infrastructure;
 public sealed record LogEntry(
     string Category,
     LogLevel Level,
+    EventId EventId,
     string Message,
     Exception? Exception);
 
@@ -41,6 +42,7 @@ public sealed class CapturingLoggerProvider : ILoggerProvider
             entries.Enqueue(new LogEntry(
                 category,
                 logLevel,
+                eventId,
                 formatter(state, exception),
                 exception));
     }
