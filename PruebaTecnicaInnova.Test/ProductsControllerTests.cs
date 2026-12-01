@@ -1,5 +1,6 @@
 ﻿
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging.Abstractions;
 using PruebaTecnicaInnova.Controllers;
 using PruebaTecnicaInnova.Dtos;
 using PruebaTecnicaInnova.Repositories;
@@ -15,7 +16,9 @@ public class ProductsControllerTests
     {
         // ARRANGE
         var repository = new InMemoryProductRepository();
-        var controller = new ProductsController(repository);
+        var controller = new ProductsController(
+            repository,
+            NullLogger<ProductsController>.Instance);
 
         const int nonexistentId = 999999;
 
@@ -47,7 +50,9 @@ public class ProductsControllerTests
     {
         // ARRANGE: preparar el repositorio y controlador
         var repository = new InMemoryProductRepository();
-        var controller = new ProductsController(repository);
+        var controller = new ProductsController(
+            repository,
+            NullLogger<ProductsController>.Instance);
 
         // El producto con ID 1 existe en los datos iniciales
         var updatedProduct = new UpdateProductRequest
