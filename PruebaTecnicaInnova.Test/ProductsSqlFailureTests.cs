@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -22,9 +23,6 @@ public class ProductsSqlFailureTests(ITestOutputHelper output)
 {
     private const string Server = @"(localdb)\MSSQLLocalDB";
     private const string DatabasePrefix = "PruebaTecnicaInnova_Fallo_";
-
-    // Error de SQL Server: no se puede abrir la base de datos solicitada
-    private const int CannotOpenDatabase = 4060;
 
     [Theory]
     [InlineData("GET", "/api/Products/1", null)]
@@ -53,13 +51,19 @@ public class ProductsSqlFailureTests(ITestOutputHelper output)
 
         var responseBody = await ErrorTestHost.AssertSafeServerErrorAsync(response);
 
-        // La excepción procede del proveedor SQL Server y de la base esperada
+        // La excepción procede realmente del proveedor SQL Server. No se exige
+        // número ni texto: el mismo login fallido puede llegar como 4060 o como
+        // 233, cuyo mensaje no menciona la base
         var entry = ErrorTestHost.SingleHandlerEntry(logs);
         Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.Single(Chain(entry.Exception).OfType<SqlException>());
 
-        var sqlException = Assert.Single(Chain(entry.Exception).OfType<SqlException>());
-        Assert.Equal(CannotOpenDatabase, sqlException.Number);
-        Assert.Contains(databaseName, sqlException.Message);
+        // EF Core confirma que lo que falló fue abrir la conexión aislada
+        var connectionError = Assert.Single(
+            logs.Entries,
+            e => e.EventId.Name == RelationalEventId.ConnectionError.Name);
+        Assert.Equal(databaseName, connectionError.Property("database"));
+        Assert.Equal(Server, connectionError.Property("server"));
 
         var account = $@"{Environment.UserDomainName}\{Environment.UserName}";
 
