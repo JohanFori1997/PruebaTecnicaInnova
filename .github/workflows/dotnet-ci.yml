@@ -61,13 +61,7 @@ jobs:
       - name: Build solution
         run: dotnet build ./PruebaTecnicaInnova.Test/PruebaTecnicaInnova.Test.csproj --configuration Release --no-restore
 
+      # No generar ni publicar archivos de resultados (TRX): incluyen registros,
+      # texto SQL e identificadores del equipo. Ver docs/observabilidad.md
       - name: Run automated tests
-        run: dotnet test ./PruebaTecnicaInnova.Test/PruebaTecnicaInnova.Test.csproj --configuration Release --no-build --logger "trx;LogFileName=tests.trx" --results-directory ./TestResults
-
-      - name: Upload test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results
-          path: TestResults/*.trx
-          if-no-files-found: ignore
+        run: dotnet test ./PruebaTecnicaInnova.Test/PruebaTecnicaInnova.Test.csproj --configuration Release --no-build

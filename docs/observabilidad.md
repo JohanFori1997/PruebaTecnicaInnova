@@ -48,37 +48,19 @@ Un cliente que envía un `traceparent` válido elige el `TraceId` (solo 32 hexad
 |---|---|
 | Identificadores internos en errores de EF Core y del manejador global | Ante un fallo de SQL Server aparecen el nombre de la base y la cuenta de Windows; el registro de conexión de EF Core incluye además el servidor. No llegan al cliente. |
 | Mensajes de excepción | Algunos mensajes de SQL Server incluyen valores de datos, y se registrarían aunque el registro de datos sensibles esté desactivado. |
-| Artefacto de resultados de pruebas | Ver la sección siguiente. |
+| Resultados de pruebas | Ver la sección siguiente. |
 
 No se redactan excepciones. En un despliegue, el acceso a los registros debe estar restringido y tener una retención definida.
 
-## Artefacto TRX de las pruebas
+## Resultados de pruebas en CI
 
-CI publica `TestResults/*.trx` como artefacto `test-results`. Se analizó un archivo generado en local con los mismos comandos (145 pruebas).
+El workflow no genera ni publica archivos de resultados. El job falla si falla alguna prueba, y su log muestra el resumen de `dotnet test` y, por cada prueba fallida, el mensaje y el stack trace.
 
-| Contenido | Consola activa | Consola silenciada |
-|---|---|---|
-| Cuenta del usuario que ejecuta | 7 | 1 |
-| Nombre del equipo | 154 | 148 |
-| Rutas locales | 526 | 286 |
-| Nombres de bases temporales y de fallo | 6 | 0 |
-| Menciones del servidor LocalDB | 4 | 0 |
-| Comandos SQL | 65 | 0 |
-| Líneas de stack trace | 908 | 0 |
-| Contraseñas (todas ficticias, de las pruebas) | 11 | 0 |
+Limitaciones de ese log:
 
-No se encontraron credenciales reales, tokens, claves, correos ni la base de desarrollo con los patrones buscados. Los datos son de prueba. En CI, la cuenta, el equipo y las rutas serían los del runner.
+- No incluye la consola de la aplicación. En una prueba HTTP, un error interno se ve como un estado 500 inesperado, sin la excepción que lo causó; hay que reproducirlo en local.
+- Un mensaje de aserción puede incluir contenido de los registros capturados por la prueba.
 
-En local, las rutas incluyen el nombre de la carpeta del proyecto: no conviene compartir un `.trx` generado en un equipo personal.
+### Archivos TRX generados en local
 
-### Opciones antes de ejecutar CI (ninguna aplicada)
-
-| Opción | Efecto | Coste |
-|---|---|---|
-| Variable `Logging__Console__LogLevel__Default: None` en el paso de pruebas | La columna "Consola silenciada" de arriba | Menos contexto para diagnosticar un fallo en CI |
-| `retention-days` bajo en el artefacto | Reduce el tiempo de exposición | El historial dura menos |
-| Subir el artefacto solo si fallan las pruebas (`if: failure()`) | No se publica en ejecuciones correctas | Sin resultados descargables cuando todo pasa |
-| No publicar el artefacto | Elimina esta exposición | Se pierden los resultados descargables |
-| Limpiar el `.trx` antes de subirlo | Permite quitar también los metadatos | Un script más que mantener |
-
-Recomendación: combinar la variable de entorno con una retención corta.
+Un `.trx` (`--logger trx`) no debe subirse al repositorio ni compartirse. En una medición con 145 pruebas contenía la cuenta de usuario, el nombre del equipo, rutas locales (con el nombre de la carpeta del proyecto), nombres de bases temporales, 65 comandos SQL y los registros de consola con sus stack traces. No se encontraron credenciales reales con los patrones buscados.
