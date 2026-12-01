@@ -96,7 +96,9 @@ public class ExceptionHandlingTests
 
         Assert.Equal(LogLevel.Error, entry.Level);
         Assert.EndsWith("GlobalExceptionHandler", entry.Category);
-        Assert.Contains("GET /api/Products/1", entry.Message);
+        Assert.Contains("GET /api/Products/{id}", entry.Message);
+        Assert.DoesNotContain("/api/Products/1", entry.Message);
+        Assert.Equal("/api/Products/{id}", entry.Property("Route"));
         Assert.Contains(traceId!, entry.Message);
         Assert.Single(logs.Entries, e => e.Level >= LogLevel.Error);
     }

@@ -69,10 +69,7 @@ public class GlobalExceptionHandlerTests
         var entry = ErrorTestHost.SingleHandlerEntry(logs);
         Assert.Contains("POST /api/Products", entry.Message);
 
-        Assert.All(logs.Entries, e =>
-        {
-            Assert.DoesNotContain("MARCA-", e.Message);
-            Assert.DoesNotContain("MARCA-", e.Exception?.ToString() ?? string.Empty);
-        });
+        // Mensaje, propiedades, excepción y scopes
+        Assert.All(logs.Entries, e => Assert.DoesNotContain("MARCA-", e.AllText()));
     }
 }

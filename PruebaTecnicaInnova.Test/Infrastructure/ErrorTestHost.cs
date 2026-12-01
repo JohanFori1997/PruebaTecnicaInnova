@@ -14,15 +14,16 @@ namespace PruebaTecnicaInnova.Test.Infrastructure;
 // Utilidades compartidas por las pruebas de error
 public static class ErrorTestHost
 {
-    // Aloja la API en Production con el repositorio indicado
+    // Aloja la API (Production por defecto) con el repositorio indicado
     public static WebApplicationFactory<Program> CreateFactory(
         IProductRepository repository,
-        ILoggerProvider? loggerProvider = null)
+        ILoggerProvider? loggerProvider = null,
+        string environment = "Production")
     {
         return new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
             {
-                builder.UseEnvironment("Production");
+                builder.UseEnvironment(environment);
 
                 if (loggerProvider is not null)
                 {

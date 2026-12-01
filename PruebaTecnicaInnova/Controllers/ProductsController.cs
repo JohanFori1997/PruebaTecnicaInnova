@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using PruebaTecnicaInnova.Common;
 using PruebaTecnicaInnova.Dtos;
+using PruebaTecnicaInnova.Infrastructure;
 using PruebaTecnicaInnova.Models;
 using PruebaTecnicaInnova.Repositories;
 using System.ComponentModel.DataAnnotations;
@@ -11,9 +12,12 @@ namespace PruebaTecnicaInnova.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class ProductsController(IProductRepository productRepository) : ControllerBase
+    public partial class ProductsController(
+        IProductRepository productRepository,
+        ILogger<ProductsController> logger) : ControllerBase
     {
         private readonly IProductRepository _productRepository = productRepository;
+        private readonly ILogger<ProductsController> _logger = logger;
 
         // GET: api/<ProductsController>
 
@@ -113,6 +117,9 @@ namespace PruebaTecnicaInnova.Controllers
             var createdProduct =
                 await _productRepository.AddProductAsync(product);
 
+            LogProductCreated(
+                _logger, createdProduct.Id, SafeLogValues.TraceId(HttpContext));
+
             // Preparar la respuesta HTTP
             var response = new ProductResponse(
                 createdProduct.Id,
@@ -162,6 +169,9 @@ namespace PruebaTecnicaInnova.Controllers
                     $"No se encontró el producto con ID {id}.");
             }
 
+            LogProductUpdated(
+                _logger, updatedProduct.Id, SafeLogValues.TraceId(HttpContext));
+
             return NoContent();
         }
 
@@ -176,8 +186,11 @@ namespace PruebaTecnicaInnova.Controllers
                 return NotFound($"No se encontró el producto con ID {id}.");
             }
 
+            LogProductDeleted(_logger, id, SafeLogValues.TraceId(HttpContext));
+
             return NoContent();
         }
+
         private static ProductResponse ToResponse(Product product)
         {
             return new ProductResponse(
@@ -187,6 +200,24 @@ namespace PruebaTecnicaInnova.Controllers
                 product.Price
             );
         }
+
+        // Eventos de negocio: se emiten cuando la operación ya tuvo éxito y
+        // solo registran el identificador del producto, nunca su contenido.
+        // El TraceId permite correlacionarlos sin necesidad de scopes
+        [LoggerMessage(EventId = 1001, Level = LogLevel.Information,
+            Message = "Producto {ProductId} creado. TraceId: {TraceId}")]
+        private static partial void LogProductCreated(
+            ILogger logger, int productId, string traceId);
+
+        [LoggerMessage(EventId = 1002, Level = LogLevel.Information,
+            Message = "Producto {ProductId} actualizado. TraceId: {TraceId}")]
+        private static partial void LogProductUpdated(
+            ILogger logger, int productId, string traceId);
+
+        [LoggerMessage(EventId = 1003, Level = LogLevel.Information,
+            Message = "Producto {ProductId} eliminado. TraceId: {TraceId}")]
+        private static partial void LogProductDeleted(
+            ILogger logger, int productId, string traceId);
 
     }
 }

@@ -27,8 +27,11 @@ public sealed partial class GlobalExceptionHandler(
         CancellationToken cancellationToken)
     {
         var traceId = Activity.Current?.Id ?? httpContext.TraceIdentifier;
-        var method = httpContext.Request.Method;
-        var path = httpContext.Request.Path.Value;
+        // Método normalizado y plantilla del endpoint original. El middleware de
+        // excepciones borra el endpoint de la solicitud y lo conserva aquí
+        var method = SafeLogValues.Method(httpContext.Request.Method);
+        var route = SafeLogValues.Route(
+            httpContext.Features.Get<IExceptionHandlerFeature>()?.Endpoint);
 
         ProblemDetails problem;
 
@@ -36,7 +39,7 @@ public sealed partial class GlobalExceptionHandler(
         // y conserva el código de estado que ya tenía
         if (exception is BadHttpRequestException badRequest)
         {
-            LogBadRequest(logger, exception, badRequest.StatusCode, method, path, traceId);
+            LogBadRequest(logger, exception, badRequest.StatusCode, method, route, traceId);
 
             // Con about:blank, RFC 9457 recomienda como título la frase
             // estándar del código HTTP (no hay localización implementada)
@@ -49,7 +52,7 @@ public sealed partial class GlobalExceptionHandler(
         }
         else
         {
-            LogUnhandledException(logger, exception, method, path, traceId);
+            LogUnhandledException(logger, exception, method, route, traceId);
 
             problem = new ProblemDetails
             {
@@ -84,22 +87,22 @@ public sealed partial class GlobalExceptionHandler(
 
     [LoggerMessage(
         Level = LogLevel.Error,
-        Message = "Excepción no controlada en {RequestMethod} {RequestPath}. TraceId: {TraceId}")]
+        Message = "Excepción no controlada en {RequestMethod} {Route}. TraceId: {TraceId}")]
     private static partial void LogUnhandledException(
         ILogger logger,
         Exception exception,
         string requestMethod,
-        string? requestPath,
+        string route,
         string traceId);
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Solicitud rechazada con estado {StatusCode} en {RequestMethod} {RequestPath}. TraceId: {TraceId}")]
+        Message = "Solicitud rechazada con estado {StatusCode} en {RequestMethod} {Route}. TraceId: {TraceId}")]
     private static partial void LogBadRequest(
         ILogger logger,
         Exception exception,
         int statusCode,
         string requestMethod,
-        string? requestPath,
+        string route,
         string traceId);
 }
