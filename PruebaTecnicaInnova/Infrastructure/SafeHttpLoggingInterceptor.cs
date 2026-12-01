@@ -6,7 +6,7 @@ namespace PruebaTecnicaInnova.Infrastructure;
 /// Completa el registro HTTP con el método normalizado, la plantilla de ruta
 /// (por ejemplo, /api/Products/{id}) y el TraceId.
 /// </summary>
-public sealed class RouteTemplateLoggingInterceptor : IHttpLoggingInterceptor
+public sealed class SafeHttpLoggingInterceptor : IHttpLoggingInterceptor
 {
     // Se lee al recibir la solicitud: ante una excepción, el middleware de
     // errores borra el endpoint antes de que se escriba la respuesta

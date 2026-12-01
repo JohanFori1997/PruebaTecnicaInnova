@@ -26,7 +26,11 @@ public sealed partial class GlobalExceptionHandler(
         Exception exception,
         CancellationToken cancellationToken)
     {
-        var traceId = Activity.Current?.Id ?? httpContext.TraceIdentifier;
+        // activityId es el identificador completo que recibe el cliente en
+        // ProblemDetails; traceId, el de 32 caracteres común a todos los registros
+        var activityId = Activity.Current?.Id ?? httpContext.TraceIdentifier;
+        var traceId = SafeLogValues.TraceId(httpContext);
+
         // Método normalizado y plantilla del endpoint original. El middleware de
         // excepciones borra el endpoint de la solicitud y lo conserva aquí
         var method = SafeLogValues.Method(httpContext.Request.Method);
@@ -39,7 +43,8 @@ public sealed partial class GlobalExceptionHandler(
         // y conserva el código de estado que ya tenía
         if (exception is BadHttpRequestException badRequest)
         {
-            LogBadRequest(logger, exception, badRequest.StatusCode, method, route, traceId);
+            LogBadRequest(
+                logger, exception, badRequest.StatusCode, method, route, traceId, activityId);
 
             // Con about:blank, RFC 9457 recomienda como título la frase
             // estándar del código HTTP (no hay localización implementada)
@@ -52,7 +57,7 @@ public sealed partial class GlobalExceptionHandler(
         }
         else
         {
-            LogUnhandledException(logger, exception, method, route, traceId);
+            LogUnhandledException(logger, exception, method, route, traceId, activityId);
 
             problem = new ProblemDetails
             {
@@ -62,7 +67,8 @@ public sealed partial class GlobalExceptionHandler(
             };
         }
 
-        problem.Extensions["traceId"] = traceId;
+        // Contrato de la respuesta: "traceId" sigue siendo el identificador completo
+        problem.Extensions["traceId"] = activityId;
         httpContext.Response.StatusCode = problem.Status!.Value;
 
         var written = await problemDetailsService.TryWriteAsync(
@@ -87,22 +93,24 @@ public sealed partial class GlobalExceptionHandler(
 
     [LoggerMessage(
         Level = LogLevel.Error,
-        Message = "Excepción no controlada en {RequestMethod} {Route}. TraceId: {TraceId}")]
+        Message = "Excepción no controlada en {RequestMethod} {Route}. TraceId: {TraceId}. ActivityId: {ActivityId}")]
     private static partial void LogUnhandledException(
         ILogger logger,
         Exception exception,
         string requestMethod,
         string route,
-        string traceId);
+        string traceId,
+        string activityId);
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Solicitud rechazada con estado {StatusCode} en {RequestMethod} {Route}. TraceId: {TraceId}")]
+        Message = "Solicitud rechazada con estado {StatusCode} en {RequestMethod} {Route}. TraceId: {TraceId}. ActivityId: {ActivityId}")]
     private static partial void LogBadRequest(
         ILogger logger,
         Exception exception,
         int statusCode,
         string requestMethod,
         string route,
-        string traceId);
+        string traceId,
+        string activityId);
 }

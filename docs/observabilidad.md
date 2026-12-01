@@ -6,7 +6,7 @@
 |---|---|
 | `HttpLogging` (una entrada por solicitud) | `Method`, `StatusCode`, `Duration`, `Route` y `TraceId` |
 | `ProductsController`, EventId 1001, 1002 y 1003 | Producto creado, actualizado o eliminado: `ProductId` y `TraceId` |
-| `GlobalExceptionHandler` | Método, plantilla de ruta, `TraceId` y la excepción completa |
+| `GlobalExceptionHandler` | Método, plantilla de ruta, `TraceId`, `ActivityId` y la excepción completa |
 
 - `Method` sale de una lista fija de métodos conocidos; cualquier otro se registra como `OTHER`.
 - `Route` es la plantilla del endpoint (`/api/Products/{id}`) o `unmatched`.
@@ -23,13 +23,13 @@ Comprobadas con pruebas automatizadas:
 
 ## Correlación
 
-| Dónde | Valor | Formato |
-|---|---|---|
-| `traceId` de `ProblemDetails` | `Activity.Id` | `00-TraceId-SpanId-flags` |
-| `TraceId` del manejador global | `Activity.Id` | Igual que la respuesta |
-| `TraceId` del registro HTTP y de las operaciones | `Activity.TraceId` | 32 hexadecimales |
+| Dónde | Nombre | Valor | Formato |
+|---|---|---|---|
+| Respuesta `ProblemDetails` | `traceId` | `Activity.Id` | `00-TraceId-SpanId-flags` |
+| Manejador global | `ActivityId` | `Activity.Id` | Igual que la respuesta |
+| Manejador global, registro HTTP y operaciones | `TraceId` | `Activity.TraceId` | 32 hexadecimales |
 
-El `TraceId` de 32 caracteres es el segundo segmento de `Activity.Id`. Para buscar una traza en todos los registros hay que usar ese valor como subcadena: una coincidencia exacta sobre la propiedad `TraceId` no encuentra la entrada del manejador.
+La propiedad `TraceId` significa lo mismo en todos los registros, y es el segundo segmento del `traceId` que recibe el cliente. El contrato de la respuesta conserva el nombre `traceId` con el identificador completo.
 
 Un cliente que envía un `traceparent` válido elige el `TraceId` (solo 32 hexadecimales). Sirve para correlacionar, no como dato de auditoría.
 

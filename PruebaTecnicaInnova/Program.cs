@@ -24,7 +24,7 @@ builder.Services.AddHttpLogging(options =>
         HttpLoggingFields.Duration;
     options.CombineLogs = true;
 });
-builder.Services.AddHttpLoggingInterceptor<RouteTemplateLoggingInterceptor>();
+builder.Services.AddHttpLoggingInterceptor<SafeHttpLoggingInterceptor>();
 
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();

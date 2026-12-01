@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using PruebaTecnicaInnova.Controllers;
 using PruebaTecnicaInnova.Repositories;
@@ -8,8 +9,9 @@ using System.Text.Json;
 
 namespace PruebaTecnicaInnova.Test;
 
-// ProblemDetails devuelve Activity.Id (00-TraceId-SpanId-flags). El registro
-// HTTP y los eventos llevan Activity.TraceId, su segundo segmento
+// ProblemDetails devuelve Activity.Id (00-TraceId-SpanId-flags), que el
+// manejador registra como ActivityId. La propiedad TraceId de todos los
+// registros lleva Activity.TraceId, su segundo segmento
 public class TraceCorrelationTests
 {
     private const string W3CPattern = "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$";
@@ -42,7 +44,8 @@ public class TraceCorrelationTests
         Assert.Equal(traceSegment, requestLog.Property("TraceId"));
         Assert.Equal(traceSegment, requestLog.ScopeValue("TraceId"));
         Assert.Equal(traceSegment, handlerLog.ScopeValue("TraceId"));
-        Assert.Equal(traceId, handlerLog.Property("TraceId"));
+        Assert.Equal(traceId, handlerLog.Property("ActivityId"));
+        Assert.Equal(traceSegment, handlerLog.Property("TraceId"));
 
         if (sendTraceParent)
         {
@@ -53,6 +56,41 @@ public class TraceCorrelationTests
         {
             Assert.NotEqual(ClientTraceId, traceSegment);
         }
+    }
+
+    // Una búsqueda exacta por TraceId encuentra el manejador y el registro HTTP
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HandlerLog_SeparatesActivityIdFromTraceId(bool payloadTooLarge)
+    {
+        Exception exception = payloadTooLarge
+            ? new BadHttpRequestException("fallo", StatusCodes.Status413PayloadTooLarge)
+            : new InvalidOperationException("fallo");
+        using var logs = new CapturingLoggerProvider();
+        using var factory = ErrorTestHost.CreateFactory(
+            new ThrowingProductRepository(exception, failAfterAwait: true),
+            logs);
+        using var client = ErrorTestHost.CreateClient(factory);
+
+        using var response = await client.GetAsync("/api/Products/1");
+
+        var activityId = await ReadTraceIdAsync(response);
+        var traceId = activityId.Split('-')[1];
+        var requestLog = RequestLog.Single(logs);
+        var handlerLog = ErrorTestHost.SingleHandlerEntry(logs);
+
+        Assert.Matches(W3CPattern, handlerLog.Property("ActivityId"));
+        Assert.Equal(activityId, handlerLog.Property("ActivityId"));
+        Assert.Matches("^[0-9a-f]{32}$", handlerLog.Property("TraceId"));
+        Assert.Contains($"TraceId: {traceId}. ActivityId: {activityId}", handlerLog.Message);
+
+        var sameTrace = logs.Entries
+            .Where(e => e.Property("TraceId") == traceId)
+            .ToList();
+        Assert.Equal(2, sameTrace.Count);
+        Assert.Contains(handlerLog, sameTrace);
+        Assert.Contains(requestLog, sameTrace);
     }
 
     [Fact]
